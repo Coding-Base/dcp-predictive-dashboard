@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DCP Predictive Maintenance Dashboard</title>
+    <title>DCP Enterprise | Predictive Maintenance</title>
     
     <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
@@ -15,7 +15,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
     <style>
-        body { font-family: 'Inter', sans-serif; background-color: #f4f7f6; }
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; overflow: hidden; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
     </style>
 </head>
 <body>
@@ -24,112 +27,196 @@
     <script type="text/babel">
         const { useState, useEffect } = React;
 
-        // Mock telemetry data covering all critical plant equipment
-        const initialEquipmentData = [
-            { id: 1, name: "Limestone Crusher", category: "Crusher", status: "Normal", riskScore: 14, temp: "45°C", vibration: "2.1 mm/s" },
-            { id: 2, name: "Raw Mill 1", category: "Raw Mill", status: "Warning", riskScore: 68, temp: "88°C", vibration: "7.5 mm/s" },
-            { id: 3, name: "Coal Mill A", category: "Coal Mill", status: "Normal", riskScore: 22, temp: "55°C", vibration: "3.0 mm/s" },
-            { id: 4, name: "Rotary Kiln Line 2", category: "Kiln", status: "Critical", riskScore: 94, temp: "1480°C", vibration: "14.2 mm/s" },
-            { id: 5, name: "Cement Mill 3", category: "Cement Mill", status: "Normal", riskScore: 35, temp: "92°C", vibration: "4.2 mm/s" },
-            { id: 6, name: "Rotary Packer 1", category: "Packing", status: "Normal", riskScore: 10, temp: "32°C", vibration: "1.1 mm/s" }
+        // --- Mock Data ---
+        const aiRecommendations = [
+            { id: 1, equipment: "Rotary Kiln Line 2", issue: "Anomalous vibration correlating with localized refractory brick thinning.", confidence: 94, action: "Schedule localized thermal scan within 24h. Reduce feed rate by 5% to lower thermal stress.", ttf: "48 - 72 Hours" },
+            { id: 2, equipment: "Raw Mill 1", issue: "Acoustic emission variance detected in main drive gearbox.", confidence: 82, action: "Dispatch lube technician. Sample oil for metal particulate analysis.", ttf: "5 - 7 Days" }
         ];
 
-        const Dashboard = () => {
-            const [equipment, setEquipment] = useState(initialEquipmentData);
+        const equipmentData = [
+            { id: 1, name: "Limestone Crusher", category: "Crusher", health: 92, temp: 45, vibration: 2.1, current: 120, status: "Optimal" },
+            { id: 2, name: "Raw Mill 1", category: "Raw Mill", health: 68, temp: 88, vibration: 7.5, current: 340, status: "Warning" },
+            { id: 3, name: "Coal Mill A", category: "Coal Mill", health: 88, temp: 55, vibration: 3.0, current: 95, status: "Optimal" },
+            { id: 4, name: "Rotary Kiln Line 2", category: "Kiln", health: 24, temp: 1480, vibration: 14.2, current: 850, status: "Critical" },
+            { id: 5, name: "Cement Mill 3", category: "Cement Mill", health: 75, temp: 92, vibration: 4.2, current: 410, status: "Monitor" },
+            { id: 6, name: "Rotary Packer 1", category: "Packing", health: 96, temp: 32, vibration: 1.1, current: 45, status: "Optimal" }
+        ];
 
-            // Helper to assign visual styling based on system status
-            const getStatusBadge = (status) => {
+        // --- SVG Icons ---
+        const Icons = {
+            Dashboard: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>,
+            AI: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>,
+            Equipment: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>,
+            Bell: () => <svg className="w-6 h-6 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+        };
+
+        const Dashboard = () => {
+            // --- Helper Functions ---
+            const getHealthColor = (health) => {
+                if (health >= 85) return "bg-emerald-500";
+                if (health >= 50) return "bg-amber-500";
+                return "bg-red-500";
+            };
+
+            const getStatusStyle = (status) => {
                 switch(status) {
-                    case 'Critical': return <span className="px-3 py-1 bg-red-100 text-red-800 text-xs font-semibold rounded-full border border-red-200">Critical Failure Imminent</span>;
-                    case 'Warning': return <span className="px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full border border-yellow-200">Inspection Required</span>;
-                    default: return <span className="px-3 py-1 bg-green-100 text-green-800 text-xs font-semibold rounded-full border border-green-200">Operation Normal</span>;
+                    case 'Critical': return "bg-red-100 text-red-700 border-red-200";
+                    case 'Warning': return "bg-amber-100 text-amber-700 border-amber-200";
+                    case 'Monitor': return "bg-blue-100 text-blue-700 border-blue-200";
+                    default: return "bg-emerald-100 text-emerald-700 border-emerald-200";
                 }
             };
 
-            const getRiskColor = (score) => {
-                if (score >= 80) return "text-red-600";
-                if (score >= 50) return "text-yellow-600";
-                return "text-green-600";
-            };
-
             return (
-                <div className="min-h-screen p-8">
-                    <div className="max-w-6xl mx-auto">
+                <div className="flex h-screen overflow-hidden bg-gray-50">
+                    
+                    {/* Sidebar */}
+                    <aside className="w-64 bg-slate-900 text-white flex flex-col hidden md:flex">
+                        <div className="h-16 flex items-center px-6 border-b border-slate-800">
+                            <span className="text-xl font-bold tracking-tight text-white">DCP <span className="text-emerald-400">Reliability</span></span>
+                        </div>
+                        <nav className="flex-1 px-4 py-6 space-y-2">
+                            <a href="#" className="flex items-center gap-3 px-3 py-2 bg-slate-800 text-white rounded-md transition-colors"><Icons.Dashboard /> Overview</a>
+                            <a href="#" className="flex items-center gap-3 px-3 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-md transition-colors"><Icons.AI /> AI Insights</a>
+                            <a href="#" className="flex items-center gap-3 px-3 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-md transition-colors"><Icons.Equipment /> Equipment Matrix</a>
+                        </nav>
+                        <div className="p-4 border-t border-slate-800">
+                            <div className="text-xs text-slate-400">System Version 2.4.1</div>
+                            <div className="text-xs text-slate-500 mt-1">Obajana Plant • Server Active</div>
+                        </div>
+                    </aside>
+
+                    {/* Main Content Area */}
+                    <main className="flex-1 flex flex-col h-screen overflow-hidden">
                         
-                        {/* Header Area */}
-                        <header className="flex justify-between items-end border-b border-gray-300 pb-6 mb-8">
-                            <div>
-                                <h1 className="text-3xl font-bold text-gray-800 tracking-tight">Reliability Early-Warning System</h1>
-                                <p className="text-sm text-gray-500 mt-2">DCP Plant Live Telemetry & Predictive Maintenance Module</p>
-                            </div>
-                            <div className="text-right">
-                                <p className="text-sm font-semibold text-gray-600">System Status: <span className="text-red-600 font-bold">1 Alert Active</span></p>
+                        {/* Top Header */}
+                        <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 z-10">
+                            <h1 className="text-xl font-semibold text-gray-800">Plant Operations Center</h1>
+                            <div className="flex items-center gap-6">
+                                <div className="flex items-center gap-2 text-sm">
+                                    <span className="relative flex h-3 w-3">
+                                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                      <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                                    </span>
+                                    <span className="font-medium text-gray-600">Model: Online</span>
+                                </div>
+                                <button className="relative">
+                                    <Icons.Bell />
+                                    <span className="absolute top-0 right-0 h-2 w-2 bg-red-500 rounded-full"></span>
+                                </button>
+                                <div className="h-8 w-8 bg-slate-200 rounded-full border border-slate-300"></div>
                             </div>
                         </header>
 
-                        {/* Executive Summary Cards */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                            <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-                                <h3 className="text-gray-500 text-sm font-medium">Monitored Equipment</h3>
-                                <p className="text-3xl font-bold text-gray-800 mt-2">6</p>
+                        {/* Scrollable Content */}
+                        <div className="flex-1 overflow-y-auto custom-scrollbar p-8">
+                            
+                            {/* KPI Row */}
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                                <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                                    <div className="text-sm font-medium text-gray-500 mb-1">Overall Plant Health</div>
+                                    <div className="flex items-end gap-2">
+                                        <div className="text-3xl font-bold text-gray-800">81%</div>
+                                        <div className="text-sm font-medium text-red-500 mb-1">↓ 2.4%</div>
+                                    </div>
+                                </div>
+                                <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                                    <div className="text-sm font-medium text-gray-500 mb-1">Active AI Interventions</div>
+                                    <div className="text-3xl font-bold text-amber-600">2</div>
+                                </div>
+                                <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                                    <div className="text-sm font-medium text-gray-500 mb-1">Prevented Downtime (MTD)</div>
+                                    <div className="text-3xl font-bold text-gray-800">46 <span className="text-lg text-gray-500 font-normal">hrs</span></div>
+                                </div>
+                                <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 bg-gradient-to-br from-slate-900 to-slate-800 text-white border-none">
+                                    <div className="text-sm font-medium text-slate-300 mb-1">AI Prediction Accuracy</div>
+                                    <div className="text-3xl font-bold text-white">96.4%</div>
+                                </div>
                             </div>
-                            <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 border-l-4 border-l-yellow-400">
-                                <h3 className="text-gray-500 text-sm font-medium">Active Warnings</h3>
-                                <p className="text-3xl font-bold text-gray-800 mt-2">1</p>
-                            </div>
-                            <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 border-l-4 border-l-red-500">
-                                <h3 className="text-gray-500 text-sm font-medium">Critical Escalations</h3>
-                                <p className="text-3xl font-bold text-gray-800 mt-2">1</p>
-                            </div>
-                        </div>
 
-                        {/* Equipment Data Table */}
-                        <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-                            <table className="min-w-full text-left border-collapse">
-                                <thead className="bg-gray-50 border-b border-gray-200">
-                                    <tr>
-                                        <th className="py-4 px-6 text-xs font-semibold text-gray-600 uppercase tracking-wider">Equipment System</th>
-                                        <th className="py-4 px-6 text-xs font-semibold text-gray-600 uppercase tracking-wider">Category</th>
-                                        <th className="py-4 px-6 text-xs font-semibold text-gray-600 uppercase tracking-wider">Live Telemetry</th>
-                                        <th className="py-4 px-6 text-xs font-semibold text-gray-600 uppercase tracking-wider">Risk Score ($R$)</th>
-                                        <th className="py-4 px-6 text-xs font-semibold text-gray-600 uppercase tracking-wider text-right">Status Flag</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-gray-100">
-                                    {equipment.map((item) => (
-                                        <tr key={item.id} className="hover:bg-gray-50 transition-colors">
-                                            <td className="py-4 px-6 font-medium text-gray-800">{item.name}</td>
-                                            <td className="py-4 px-6 text-sm text-gray-600">{item.category}</td>
-                                            <td className="py-4 px-6 text-sm text-gray-600">
-                                                <div>Temp: <span className="font-semibold">{item.temp}</span></div>
-                                                <div>Vib: <span className="font-semibold">{item.vibration}</span></div>
-                                            </td>
-                                            <td className="py-4 px-6">
-                                                <span className={`text-lg font-bold ${getRiskColor(item.riskScore)}`}>
-                                                    {item.riskScore}
-                                                </span>
-                                                <span className="text-xs text-gray-400 ml-1">/ 100</span>
-                                            </td>
-                                            <td className="py-4 px-6 text-right">
-                                                {getStatusBadge(item.status)}
-                                                {item.status === 'Critical' && (
-                                                    <button className="block w-full mt-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold py-1.5 px-3 rounded transition-colors">
-                                                        Generate Work Order
-                                                    </button>
-                                                )}
-                                                {item.status === 'Warning' && (
-                                                    <button className="block w-full mt-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold py-1.5 px-3 rounded transition-colors">
-                                                        Log Inspection
-                                                    </button>
-                                                )}
-                                            </td>
-                                        </tr>
+                            {/* AI Recommendations Section */}
+                            <div className="mb-8">
+                                <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                                    <Icons.AI /> Prescriptive Intelligence
+                                </h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {aiRecommendations.map(rec => (
+                                        <div key={rec.id} className="bg-white rounded-xl shadow-sm border border-red-100 overflow-hidden">
+                                            <div className="bg-red-50 px-5 py-3 border-b border-red-100 flex justify-between items-center">
+                                                <div className="font-semibold text-red-800">{rec.equipment}</div>
+                                                <div className="bg-red-100 text-red-700 text-xs font-bold px-2 py-1 rounded">TTF: {rec.ttf}</div>
+                                            </div>
+                                            <div className="p-5">
+                                                <p className="text-sm text-gray-600 mb-4"><span className="font-semibold text-gray-800">Anomaly:</span> {rec.issue}</p>
+                                                <div className="mb-4">
+                                                    <div className="flex justify-between text-xs mb-1">
+                                                        <span className="text-gray-500">Model Confidence</span>
+                                                        <span className="font-semibold text-gray-700">{rec.confidence}%</span>
+                                                    </div>
+                                                    <div className="w-full bg-gray-200 rounded-full h-1.5">
+                                                        <div className="bg-emerald-500 h-1.5 rounded-full" style={{ width: `${rec.confidence}%` }}></div>
+                                                    </div>
+                                                </div>
+                                                <div className="bg-slate-50 border border-slate-200 p-3 rounded-lg">
+                                                    <div className="text-xs font-bold text-slate-500 uppercase mb-1">Recommended Action</div>
+                                                    <p className="text-sm text-slate-800">{rec.action}</p>
+                                                </div>
+                                                <button className="mt-4 w-full bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium py-2 rounded-lg transition-colors">
+                                                    Generate Maintenance Work Order
+                                                </button>
+                                            </div>
+                                        </div>
                                     ))}
-                                </tbody>
-                            </table>
-                        </div>
+                                </div>
+                            </div>
 
-                    </div>
+                            {/* Equipment Matrix */}
+                            <div>
+                                <h2 className="text-lg font-semibold text-gray-800 mb-4">Equipment Telemetry Matrix</h2>
+                                <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                                    <table className="min-w-full text-left border-collapse">
+                                        <thead className="bg-slate-50 border-b border-gray-200">
+                                            <tr>
+                                                <th className="py-3 px-5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Asset</th>
+                                                <th className="py-3 px-5 text-xs font-semibold text-gray-500 uppercase tracking-wider">System Health</th>
+                                                <th className="py-3 px-5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Temp (°C)</th>
+                                                <th className="py-3 px-5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Vibration (mm/s)</th>
+                                                <th className="py-3 px-5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Current (A)</th>
+                                                <th className="py-3 px-5 text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-gray-100">
+                                            {equipmentData.map(item => (
+                                                <tr key={item.id} className="hover:bg-gray-50 transition-colors">
+                                                    <td className="py-4 px-5">
+                                                        <div className="font-medium text-gray-800">{item.name}</div>
+                                                        <div className="text-xs text-gray-500">{item.category}</div>
+                                                    </td>
+                                                    <td className="py-4 px-5">
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="w-24 bg-gray-200 rounded-full h-2">
+                                                                <div className={`${getHealthColor(item.health)} h-2 rounded-full`} style={{ width: `${item.health}%` }}></div>
+                                                            </div>
+                                                            <span className="text-sm font-semibold text-gray-700">{item.health}%</span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="py-4 px-5 text-sm text-gray-600">{item.temp}</td>
+                                                    <td className="py-4 px-5 text-sm text-gray-600">{item.vibration}</td>
+                                                    <td className="py-4 px-5 text-sm text-gray-600">{item.current}</td>
+                                                    <td className="py-4 px-5">
+                                                        <span className={`px-2.5 py-1 text-xs font-semibold rounded-md border ${getStatusStyle(item.status)}`}>
+                                                            {item.status}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                        </div>
+                    </main>
                 </div>
             );
         };
