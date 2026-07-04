@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DCP Predictive Maintenance Dashboard</title>
+    
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f4f7f6; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Mock telemetry data covering all critical plant equipment
+        const initialEquipmentData = [
+            { id: 1, name: "Limestone Crusher", category: "Crusher", status: "Normal", riskScore: 14, temp: "45°C", vibration: "2.1 mm/s" },
+            { id: 2, name: "Raw Mill 1", category: "Raw Mill", status: "Warning", riskScore: 68, temp: "88°C", vibration: "7.5 mm/s" },
+            { id: 3, name: "Coal Mill A", category: "Coal Mill", status: "Normal", riskScore: 22, temp: "55°C", vibration: "3.0 mm/s" },
+            { id: 4, name: "Rotary Kiln Line 2", category: "Kiln", status: "Critical", riskScore: 94, temp: "1480°C", vibration: "14.2 mm/s" },
+            { id: 5, name: "Cement Mill 3", category: "Cement Mill", status: "Normal", riskScore: 35, temp: "92°C", vibration: "4.2 mm/s" },
+            { id: 6, name: "Rotary Packer 1", category: "Packing", status: "Normal", riskScore: 10, temp: "32°C", vibration: "1.1 mm/s" }
+        ];
+
+        const Dashboard = () => {
+            const [equipment, setEquipment] = useState(initialEquipmentData);
+
+            // Helper to assign visual styling based on system status
+            const getStatusBadge = (status) => {
+                switch(status) {
+                    case 'Critical': return <span className="px-3 py-1 bg-red-100 text-red-800 text-xs font-semibold rounded-full border border-red-200">Critical Failure Imminent</span>;
+                    case 'Warning': return <span className="px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full border border-yellow-200">Inspection Required</span>;
+                    default: return <span className="px-3 py-1 bg-green-100 text-green-800 text-xs font-semibold rounded-full border border-green-200">Operation Normal</span>;
+                }
+            };
+
+            const getRiskColor = (score) => {
+                if (score >= 80) return "text-red-600";
+                if (score >= 50) return "text-yellow-600";
+                return "text-green-600";
+            };
+
+            return (
+                <div className="min-h-screen p-8">
+                    <div className="max-w-6xl mx-auto">
+                        
+                        {/* Header Area */}
+                        <header className="flex justify-between items-end border-b border-gray-300 pb-6 mb-8">
+                            <div>
+                                <h1 className="text-3xl font-bold text-gray-800 tracking-tight">Reliability Early-Warning System</h1>
+                                <p className="text-sm text-gray-500 mt-2">DCP Plant Live Telemetry & Predictive Maintenance Module</p>
+                            </div>
+                            <div className="text-right">
+                                <p className="text-sm font-semibold text-gray-600">System Status: <span className="text-red-600 font-bold">1 Alert Active</span></p>
+                            </div>
+                        </header>
+
+                        {/* Executive Summary Cards */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                            <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                                <h3 className="text-gray-500 text-sm font-medium">Monitored Equipment</h3>
+                                <p className="text-3xl font-bold text-gray-800 mt-2">6</p>
+                            </div>
+                            <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 border-l-4 border-l-yellow-400">
+                                <h3 className="text-gray-500 text-sm font-medium">Active Warnings</h3>
+                                <p className="text-3xl font-bold text-gray-800 mt-2">1</p>
+                            </div>
+                            <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 border-l-4 border-l-red-500">
+                                <h3 className="text-gray-500 text-sm font-medium">Critical Escalations</h3>
+                                <p className="text-3xl font-bold text-gray-800 mt-2">1</p>
+                            </div>
+                        </div>
+
+                        {/* Equipment Data Table */}
+                        <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+                            <table className="min-w-full text-left border-collapse">
+                                <thead className="bg-gray-50 border-b border-gray-200">
+                                    <tr>
+                                        <th className="py-4 px-6 text-xs font-semibold text-gray-600 uppercase tracking-wider">Equipment System</th>
+                                        <th className="py-4 px-6 text-xs font-semibold text-gray-600 uppercase tracking-wider">Category</th>
+                                        <th className="py-4 px-6 text-xs font-semibold text-gray-600 uppercase tracking-wider">Live Telemetry</th>
+                                        <th className="py-4 px-6 text-xs font-semibold text-gray-600 uppercase tracking-wider">Risk Score ($R$)</th>
+                                        <th className="py-4 px-6 text-xs font-semibold text-gray-600 uppercase tracking-wider text-right">Status Flag</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100">
+                                    {equipment.map((item) => (
+                                        <tr key={item.id} className="hover:bg-gray-50 transition-colors">
+                                            <td className="py-4 px-6 font-medium text-gray-800">{item.name}</td>
+                                            <td className="py-4 px-6 text-sm text-gray-600">{item.category}</td>
+                                            <td className="py-4 px-6 text-sm text-gray-600">
+                                                <div>Temp: <span className="font-semibold">{item.temp}</span></div>
+                                                <div>Vib: <span className="font-semibold">{item.vibration}</span></div>
+                                            </td>
+                                            <td className="py-4 px-6">
+                                                <span className={`text-lg font-bold ${getRiskColor(item.riskScore)}`}>
+                                                    {item.riskScore}
+                                                </span>
+                                                <span className="text-xs text-gray-400 ml-1">/ 100</span>
+                                            </td>
+                                            <td className="py-4 px-6 text-right">
+                                                {getStatusBadge(item.status)}
+                                                {item.status === 'Critical' && (
+                                                    <button className="block w-full mt-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold py-1.5 px-3 rounded transition-colors">
+                                                        Generate Work Order
+                                                    </button>
+                                                )}
+                                                {item.status === 'Warning' && (
+                                                    <button className="block w-full mt-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold py-1.5 px-3 rounded transition-colors">
+                                                        Log Inspection
+                                                    </button>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<Dashboard />);
+    </script>
+</body>
+</html>
